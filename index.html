@@ -35,7 +35,44 @@ dialog img{display:block;max-width:88vw;max-height:73vh;margin:1em auto}
 <p>Пример из учебного центра. У каждого преподавателя один курс. На каждом курсе у слушателя один преподаватель.</p>
 <article><div><b>Назначения</b><span>Анна · SQL · Олег</span><span>Борис · SQL · Олег</span></div>→<div><b>Преподаватель → курс</b><span>Олег · SQL</span></div><div><b>Слушатель + преподаватель</b><span>Анна · Олег</span><span>Борис · Олег</span></div></article>
 <details><summary>Почему здесь есть 3НФ, но нет НФ Бойса — Кодда?</summary><p>Кандидатные ключи — (слушатель, курс) и (слушатель, преподаватель). Курс входит в первый ключ, поэтому зависимость «преподаватель → курс» допустима в 3НФ. Один преподаватель ведёт нескольких слушателей, поэтому он не суперключ.</p>После разделения курс Олега хранится один раз. Чтобы проверить правило «один преподаватель на курс для каждого слушателя», потребуется соединить таблицы.</details>
-</section><section><h1>Практика · Как устроить базу заказов?</h1>
+</section><section><h1>Связи между таблицами</h1>
+<p>Связь показывает, сколько строк одной таблицы может соответствовать одной строке другой. Спросите в обе стороны. Сколько заказов может сделать клиент? Скольким клиентам принадлежит один заказ?</p>
+<article><div><b>1 : 1</b><span>Клиент ↔ профиль</span></div><div><b>1 : N</b><span>Клиент → заказы</span></div><div><b>N : M</b><span>Заказы ↔ товары</span></div></article>
+<p>Первичный ключ (PK) идентифицирует строку. Внешний ключ (FK) ссылается на ключ другой таблицы. В SQLite включите проверку внешних ключей командой <code>PRAGMA foreign_keys=ON;</code> для каждого подключения.</p>
+<details><summary>Может ли у клиента не быть заказов?</summary>Да. Обозначение 1 : N показывает максимальное количество. Для клиента здесь допустимо от нуля до многих заказов. Для заказа обязателен ровно один клиент.</details></section>
+<section class="practice"><main><h1>1 : 1 · Клиент и профиль</h1>
+<article><div><b>customers</b><span>PK id = 7</span><span>Ирина</span></div>1 ↔ 1<div><b>profiles</b><span>PK, FK customer_id = 7</span><span>Город: Казань</span></div></article>
+<p>У клиента может быть один профиль или ни одного. Каждый профиль принадлежит одному клиенту. Один столбец выполняет две роли. FK проверяет существование клиента, PK запрещает второй профиль с тем же номером.</p>
+<details><summary>Что произойдёт при повторной вставке?</summary>Вторая запись с номером 7 нарушит уникальность первичного ключа. Чтобы изменить город, используйте UPDATE.</details></main>
+<aside>SQLite · после блока 3<pre>CREATE TABLE profiles (
+  customer_id INTEGER PRIMARY KEY
+    REFERENCES customers(id),
+  city TEXT NOT NULL
+);
+
+INSERT INTO profiles
+VALUES (7, 'Казань');</pre></aside></section>
+<section class="practice"><main><h1>1 : N · Клиент и заказы</h1>
+<article><div><b>customers</b><span>PK id = 7</span><span>Ирина</span></div>1 ← N<div><b>orders</b><span>101 · FK customer_id = 7</span><span>102 · FK customer_id = 7</span></div></article>
+<p>Внешний ключ находится на стороне N. Номер клиента повторяется в заказах. NOT NULL требует указать клиента, а REFERENCES проверяет, что он существует.</p>
+<details><summary>Сколько строк вернёт запрос после блока 3?</summary>Две. Имя Ирины появится в обеих строках результата JOIN.</details></main>
+<aside>SQLite · после блока 3<pre>SELECT c.name, o.id
+FROM customers c
+JOIN orders o
+  ON o.customer_id = c.id
+WHERE c.id = 7;</pre></aside></section>
+<section class="practice"><main><h1>N : M · Заказы и товары</h1>
+<article><div><b>orders</b><span>101</span><span>102</span></div>1 ← N<div><b>lines</b><span>101 · 1 · 2 шт.</span><span>101 · 2 · 1 шт.</span><span>102 · 1 · 1 шт.</span></div>N → 1<div><b>products</b><span>1 · Кофе</span><span>2 · Чай</span></div></article>
+<p>В заказе 101 два товара. Кофе есть в двух заказах. Таблица lines связывает их через два внешних ключа. Составной PK (order_id, product_id) запрещает повтор пары. Количество и цена относятся к этой паре.</p>
+<details><summary>Какие заказы вернёт запрос?</summary>101 и 102. В первом заказе две пачки кофе, во втором одна.</details></main>
+<aside>SQLite · после блока 3<pre>SELECT o.id, p.name, l.qty
+FROM orders o
+JOIN lines l
+  ON l.order_id = o.id
+JOIN products p
+  ON p.id = l.product_id
+WHERE p.id = 1;</pre></aside></section>
+<section><h1>Практика · Как устроить базу заказов?</h1>
 <p><a href="orders.sql" download>Скачать SQL для практики</a> · SQLite</p>
 <article><table><tr><td>Заказ</td><td>Клиент</td><td>Имя</td><td>Состав заказа</td></tr><tr><td>101</td><td>7</td><td>Ирина</td><td>1 Кофе × 2 по 300, 2 Чай × 1 по 200</td></tr><tr><td>102</td><td>7</td><td>Ирина</td><td>1 Кофе × 1 по 350</td></tr></table></article>
 <p>Правила магазина. У заказа один клиент. Товар встречается в заказе один раз. Цена фиксируется при покупке. Название товара и имя клиента храним актуальными.</p>
@@ -138,7 +175,7 @@ a.innerHTML=(three?box('customers',['PK id','name'])+' 1 ← N ':'')+box('orders
 a.innerHTML=a.innerHTML.replaceAll('PK','<strong>PK</strong>').replaceAll('FK','<i>FK</i>');
 a.insertAdjacentHTML('afterend','<small>PK — первичный ключ · FK — внешний ключ · 1 ← N — многие строки ссылаются на одну</small>')}
 const snippets=["-- SQLite. Выполняйте блоки по очереди в новой пустой базе.\nPRAGMA foreign_keys=ON;\n\nCREATE TABLE flat (\n order_id INTEGER, product_id INTEGER, customer_id INTEGER NOT NULL,\n customer_name TEXT NOT NULL, product_name TEXT NOT NULL,\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO flat VALUES\n (101,1,7,'Ирина','Кофе',2,300),\n (101,2,7,'Ирина','Чай',1,200),\n (102,1,7,'Ирина','Кофе',1,350);\nSELECT * FROM flat;\nSELECT SUM(qty) FROM flat WHERE product_id=1;", "-- SQLite. Выполняйте блоки по очереди в новой пустой базе.\nPRAGMA foreign_keys=ON;\n\nCREATE TABLE flat (\n order_id INTEGER, product_id INTEGER, customer_id INTEGER NOT NULL,\n customer_name TEXT NOT NULL, product_name TEXT NOT NULL,\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO flat VALUES\n (101,1,7,'Ирина','Кофе',2,300),\n (101,2,7,'Ирина','Чай',1,200),\n (102,1,7,'Ирина','Кофе',1,350);\nSELECT * FROM flat;\nSELECT SUM(qty) FROM flat WHERE product_id=1;", "SELECT order_id, customer_id, customer_name FROM flat;\nSELECT product_id, product_name FROM flat;\nSELECT order_id, product_id, qty, price FROM flat;", "CREATE TABLE orders_2(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, customer_name TEXT NOT NULL);\nCREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE lines_2(\n order_id INTEGER REFERENCES orders_2(id),\n product_id INTEGER REFERENCES products(id),\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO orders_2 SELECT DISTINCT order_id,customer_id,customer_name FROM flat;\nINSERT INTO products SELECT DISTINCT product_id,product_name FROM flat;\nINSERT INTO lines_2 SELECT order_id,product_id,qty,price FROM flat;\nSELECT * FROM orders_2;\nSELECT * FROM products;\nSELECT * FROM lines_2;", "CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE orders(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id));\nCREATE TABLE lines(\n order_id INTEGER REFERENCES orders(id),\n product_id INTEGER REFERENCES products(id),\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO customers SELECT DISTINCT customer_id,customer_name FROM orders_2;\nINSERT INTO orders SELECT id,customer_id FROM orders_2;\nINSERT INTO lines SELECT * FROM lines_2;\n-- Проверка сохранности данных. Ожидаем 0 строк.\nSELECT * FROM flat\nEXCEPT\nSELECT o.id,p.id,c.id,c.name,p.name,l.qty,l.price\nFROM lines l JOIN orders o ON o.id=l.order_id\nJOIN customers c ON c.id=o.customer_id\nJOIN products p ON p.id=l.product_id;\nUPDATE customers SET name='Ирина Петрова' WHERE id=7;\nSELECT o.id,c.name FROM orders o JOIN customers c ON c.id=o.customer_id;", "INSERT INTO orders VALUES(103,7);\nSELECT o.id,c.name,p.name,l.qty,l.price\nFROM orders o JOIN customers c ON c.id=o.customer_id\nLEFT JOIN lines l ON l.order_id=o.id\nLEFT JOIN products p ON p.id=l.product_id;\n-- Напишите свой запрос с GROUP BY.\n-- Для проверки внешнего ключа выполните отдельно:\n-- INSERT INTO lines VALUES(101,99,1,100);"];
-slides.slice(3,9).forEach((slide,index)=>{
+slides.slice(7,13).forEach((slide,index)=>{
  slide.classList.add('practice');
  const main=document.createElement('main');
  main.append(...slide.childNodes);
@@ -172,9 +209,9 @@ screenshots.forEach((items,i)=>{
   };
   gallery.append(button);
  });
- const slide=slides[i===3?15:i+11];
+ const slide=slides[i===3?19:i+15];
  if(slide.classList.contains('practice'))gallery.style.gridColumn='1 / -1';
  slide.append(gallery);
 });
-go(location.hash==="#push"?14:location.hash==="#github"?10:0)
+go(location.hash==="#push"?18:location.hash==="#github"?14:location.hash==="#relations"?3:0)
 </script></html>
