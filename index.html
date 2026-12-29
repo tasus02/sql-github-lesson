@@ -1,0 +1,180 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>SQL и GitHub • Практика</title>
+<style>
+body{background:#edf3f4;color:#163244;font:clamp(17px,1.55vw,26px)/1.45 Arial;margin:4vw}h1{font-size:2em;margin:.4em 0}article{display:flex;gap:1em;align-items:center;justify-content:center;flex-wrap:wrap;margin:2em auto}div{background:white;border-radius:12px;overflow:hidden;padding-bottom:.6em;box-shadow:0 4px 14px #1231}b{display:block;background:#12465d;color:white}b,span{padding:.32em .8em;display:block}strong{color:#007667}i{color:#b44917}button{background:#006c61;color:white;border:0;border-radius:8px;padding:.6em 1em;font:inherit;cursor:pointer}summary{cursor:pointer;color:#006c61}pre{white-space:pre-wrap;background:white;padding:1em}section{display:none}section.active{display:block}nav{display:flex;justify-content:space-between}table{background:white;border-collapse:collapse;font-size:.88em}td{padding:.5em;border:1px solid #ccc}tr:first-child{background:#12465d;color:white}
+@media print{section{display:block;break-after:page}nav,button{display:none}}
+section.active.practice{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:2vw;align-items:start}
+.practice main{min-width:0;font-size:clamp(16px,1.35vw,22px)}
+.practice article{overflow:auto;justify-content:safe center}
+.practice table{font-size:.8em}
+.practice td{padding:.32em}
+aside{background:#163244;color:white;border-radius:12px;padding:1em;font-size:16px}
+aside header{display:flex;align-items:center;justify-content:space-between}
+aside pre{background:transparent;padding:0;overflow-wrap:anywhere;font-size:14px;max-height:65vh;overflow:auto}
+@media(max-width:980px){section.active.practice{display:block}aside{margin-top:1em}}
+figure{margin:1em 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:1em}
+figure button{background:white;color:#163244;text-align:left;font-size:16px;box-shadow:0 3px 12px #16324418}
+figure img{display:block;width:100%;height:220px;object-fit:contain;cursor:zoom-in}
+figure strong{display:block;margin-bottom:.6em}
+dialog{border:none;border-radius:12px;max-width:94vw;max-height:92vh;color:#163244}
+dialog::backdrop{background:#102838bd}
+dialog img{display:block;max-width:88vw;max-height:73vh;margin:1em auto}
+</style>
+<nav><button onclick="go(-1)">← Назад</button><small id="page"></small><button onclick="go(1)">Далее →</button></nav>
+<section><h1>Что такое нормализация и зачем она нужна?</h1>
+<p>Нормализация — способ организовать данные в связанных таблицах. Мы выясняем, от чего зависит каждый факт, и выбираем, где его хранить. Например, имя клиента определяется номером клиента, а количество товара — парой «заказ + товар».</p>
+<article><div><b>Одна таблица</b><span>Заказ 101 · Клиент 7 · Ирина</span><span>Заказ 102 · Клиент 7 · Ирина</span></div>→<div><b>Клиенты</b><span>7 · Ирина</span></div>1 ← N<div><b>Заказы</b><span>101 · Клиент 7</span><span>102 · Клиент 7</span></div></article>
+<p>Теперь при смене имени достаточно обновить одну строку. Связь по номеру клиента позволяет получить имя в каждом заказе через JOIN.</p>
+<details><summary>Какие ещё проблемы решает нормализация?</summary><p>Если хранить клиентов только в заказах, нового клиента трудно зарегистрировать до первой покупки. При удалении последнего заказа можно потерять сведения о клиенте. Эти проблемы называют аномалиями вставки и удаления. Разные имена у одного клиента — аномалия обновления.</p></details></section>
+<section><h1>Как проверить таблицу?</h1>
+<p>Начните с правил предметной области. Если одному значению X всегда соответствует одно значение Y, пишем X → Y. Это функциональная зависимость. Совпадения в нескольких строках сами по себе её не доказывают.</p>
+<p><strong>Кандидатный ключ</strong> однозначно определяет строку. Если убрать из него любой столбец, уникальность перестанет гарантироваться. Один из таких ключей выбираем первичным (PK). Внешний ключ (FK) связывает строки таблиц.</p>
+<article><div><b>1НФ</b><span>Одно значение в ячейке</span></div>→<div><b>2НФ</b><span>Зависимость от всего ключа</span></div>→<div><b>3НФ</b><span>Проверка цепочек зависимостей</span></div></article>
+<details><summary>Как проверить результат разделения?</summary><p>Соедините таблицы по ключам. Исходные данные должны восстанавливаться без потерь и лишних строк. Проверьте, можно ли соблюсти все правила при вставке и обновлении.</p></details></section>
+<section><h1>НФ Бойса — Кодда · Когда 3НФ недостаточно</h1>
+<p>Для каждой нетривиальной зависимости X → Y набор X должен быть суперключом. Это значит, что X однозначно определяет всю строку.</p>
+<p>Пример из учебного центра. У каждого преподавателя один курс. На каждом курсе у слушателя один преподаватель.</p>
+<article><div><b>Назначения</b><span>Анна · SQL · Олег</span><span>Борис · SQL · Олег</span></div>→<div><b>Преподаватель → курс</b><span>Олег · SQL</span></div><div><b>Слушатель + преподаватель</b><span>Анна · Олег</span><span>Борис · Олег</span></div></article>
+<details><summary>Почему здесь есть 3НФ, но нет НФ Бойса — Кодда?</summary><p>Кандидатные ключи — (слушатель, курс) и (слушатель, преподаватель). Курс входит в первый ключ, поэтому зависимость «преподаватель → курс» допустима в 3НФ. Один преподаватель ведёт нескольких слушателей, поэтому он не суперключ.</p>После разделения курс Олега хранится один раз. Чтобы проверить правило «один преподаватель на курс для каждого слушателя», потребуется соединить таблицы.</details>
+</section><section><h1>Практика · Как устроить базу заказов?</h1>
+<p><a href="orders.sql" download>Скачать SQL для практики</a> · SQLite</p>
+<article><table><tr><td>Заказ</td><td>Клиент</td><td>Имя</td><td>Состав заказа</td></tr><tr><td>101</td><td>7</td><td>Ирина</td><td>1 Кофе × 2 по 300, 2 Чай × 1 по 200</td></tr><tr><td>102</td><td>7</td><td>Ирина</td><td>1 Кофе × 1 по 350</td></tr></table></article>
+<p>Правила магазина. У заказа один клиент. Товар встречается в заказе один раз. Цена фиксируется при покупке. Название товара и имя клиента храним актуальными.</p>
+<summary hidden></summary><details><summary>Как посчитать количество пачек кофе?</summary>Сейчас придётся разбирать текст. Выделим каждую позицию в отдельную строку.</details></section>
+<section><h1>1НФ · Одно значение в каждой ячейке</h1>
+<article><table><tr><td>Заказ</td><td>Товар</td><td>Клиент</td><td>Имя</td><td>Название</td><td>Кол-во</td><td>Цена</td></tr><tr><td>101</td><td>1</td><td>7</td><td>Ирина</td><td>Кофе</td><td>2</td><td>300</td></tr><tr><td>101</td><td>2</td><td>7</td><td>Ирина</td><td>Чай</td><td>1</td><td>200</td></tr><tr><td>102</td><td>1</td><td>7</td><td>Ирина</td><td>Кофе</td><td>1</td><td>350</td></tr></table></article>
+<p>Каждая ячейка содержит одно значение из своего домена. В нашем примере позиции заказа нужно считать по отдельности. Столбцы «Товар 1», «Товар 2» тоже создают повторяющуюся группу.<p>Найдите минимальный набор столбцов, который однозначно определяет строку. Сколько строк придётся обновить при переименовании кофе?</p>
+<details><summary>Ответ</summary>Пара (заказ, товар). По отдельности оба номера повторяются. Название кофе придётся изменить дважды. Если удалить заказ 101, исчезнет единственная запись о чае.</details></section>
+<section><h1>2НФ · Зависимость от всего ключа</h1>
+<p>2НФ требует 1НФ. Каждый атрибут, который не входит ни в один кандидатный ключ, должен полностью зависеть от каждого кандидатного ключа.<p>Стрелка означает «однозначно определяет». Для каждого кандидатного ключа проверяем, зависит ли какой-либо неключевой атрибут от его части.</p>
+<article><div><b>Заказ → клиент, имя</b><span>101 → 7, Ирина</span></div><div><b>Товар → название</b><span>1 → Кофе</span></div><div><b>Заказ + товар → количество, цена</b><span>101 + 1 → 2, 300</span></div></article>
+<p>Какие поля вынести из строк заказа? Почему цена остаётся?</p><details><summary>Ответ</summary>Вынесем сведения о заказе и товаре. Цена кофе различается между заказами, поэтому нужна вся пара.</details></section>
+<section><h1>2НФ · Три таблицы</h1>
+<article data-schema="2"></article>
+<p>Сравните число строк в таблицах. Где повторяется имя Ирины? Что произойдёт, если изменить его только в заказе 101?</p>
+<details><summary>Ответ</summary>2 заказа, 3 позиции, 2 товара. У клиента 7 появятся два разных имени. Номер заказа определяет номер клиента, а номер клиента определяет имя.</details></section>
+<section><h1>3НФ · Убираем транзитивную зависимость</h1>
+<article data-schema="3"></article>
+<p>3НФ требует 2НФ. Проверим, можно ли определить неключевое поле через другое неключевое поле.<p>Цепочка «заказ → клиент → имя» теперь проходит через две таблицы. Измените имя в одной строке и проверьте оба заказа.</p>
+<details><summary>Почему это 3НФ?</summary>В нашем примере каждый неключевой атрибут зависит прямо от ключа. Общее правило для любой нетривиальной зависимости X → A требует, чтобы X был суперключом или A входил хотя бы в один кандидатный ключ.</details></section>
+<section><h1>Практика · Соберите отчёт</h1>
+<p>Соедините четыре таблицы. Выведите номер заказа, имя и сумму покупки. Сохраните в отчёте заказы без позиций с суммой 0.</p>
+<details><summary>Решение и проверка</summary><pre>SELECT o.id, c.name, COALESCE(SUM(l.qty*l.price),0) AS total
+FROM orders o JOIN customers c ON c.id=o.customer_id
+LEFT JOIN lines l ON l.order_id=o.id
+GROUP BY o.id,c.name;</pre>101 → 800, 102 → 350, 103 → 0. Для суммы достаточно трёх таблиц. Четвёртая нужна для названий товаров. После LEFT JOIN пустой заказ даёт NULL в полях позиции.</details>
+<p>Дополнительно. Попробуйте добавить товар 99 в заказ 101. Какое ограничение сработает?</p><details><summary>Ответ</summary>Внешний ключ. В SQLite включите PRAGMA foreign_keys=ON для текущего подключения.</details></section>
+<section><h1>Самостоятельная работа · Запись на занятия</h1>
+<p>Нарисуйте схему базы данных и объясните, почему вы разделили таблицу именно так.</p>
+<article><table><tr><td>Ученик</td><td>Имя</td><td>Занятие</td><td>Тема</td><td>Код ведущего</td><td>Ведущий</td><td>Баллы</td></tr><tr><td>1</td><td>Лена</td><td>10</td><td>SQL</td><td>5</td><td>Олег</td><td>8</td></tr><tr><td>2</td><td>Дима</td><td>10</td><td>SQL</td><td>5</td><td>Олег</td><td>9</td></tr><tr><td>1</td><td>Лена</td><td>11</td><td>Python</td><td>5</td><td>Олег</td><td>7</td></tr></table></article>
+<p>У каждого занятия одна тема и один ведущий. Ученик получает один результат за занятие. Имена определяются кодами людей.</p>
+<ol><li>Найдите ключ и запишите зависимости. Какая нормальная форма у исходной таблицы?</li><li>Покажите переход к 2НФ и 3НФ. Отметьте PK и FK, нарисуйте связи.</li><li>Где поменять имя Олега? Как вывести средний балл по каждому занятию в SQL?</li></ol>
+<details><summary>Проверить решение</summary><p>1НФ. Ключ (ученик, занятие) → баллы. Ученик → имя. Занятие → тема, код ведущего. Код ведущего → имя ведущего.</p>
+<p>2НФ. Выделяем учеников и занятия. Имя ведущего пока хранится в занятиях.</p>
+<article><div><b>Ученики</b><span>PK id, name</span></div>1 ← N<div><b>Результаты</b><span>PK, FK student_id</span><span>PK, FK lesson_id</span><span>score</span></div>N → 1<div><b>Занятия</b><span>PK id, topic</span><span>FK teacher_id</span></div>N → 1<div><b>Ведущие</b><span>PK id, name</span></div></article>
+<p>3НФ. Имя Олега меняем в одной строке таблицы ведущих.</p><pre>SELECT lesson_id, AVG(score) FROM results GROUP BY lesson_id;</pre>Занятие 10 — 8,5 балла. Занятие 11 — 7 баллов.</details></section>
+<section><h1>GitHub в PyCharm · Где хранится проект?</h1>
+<p>Git сохраняет историю изменений проекта. GitHub хранит удалённую копию репозитория. В PyCharm можно работать с обеими копиями.</p>
+<article><div><b>Файлы на компьютере</b><span>Изменили main.py</span></div>Commit →<div><b>Локальный Git</b><span>Сохранили версию</span></div>Push →<div><b>GitHub</b><span>Опубликовали версию</span></div></article>
+<p>Commit фиксирует выбранные изменения в истории. Push отправляет коммиты на GitHub. Pull получает изменения с GitHub и объединяет их с текущей веткой.</p>
+<details><summary>Файл сохранён. Почему на GitHub старая версия?</summary>Сохранение меняет файл на компьютере. Проверьте, включили ли вы его в коммит и выполнили ли Push.</details></section>
+<section class="practice"><main><h1>Подготовка проекта</h1>
+<ol><li>Создайте в PyCharm новый проект <code>hello-github</code> и файл <code>main.py</code>. Запустите пример.</li>
+<li>В Settings → Version Control → Git нажмите Test. Если Git не найден, установите его и повторите проверку.</li>
+<li>В Settings → Version Control → GitHub добавьте аккаунт через Log In via GitHub. Подтвердите вход в браузере.</li>
+<li>В корне проекта создайте файл <code>.gitignore</code>. Он исключит из добавления в Git новые файлы окружения, настройки IDE и локальные секреты.</li></ol>
+</main><aside><header>main.py</header><pre>print("Привет, GitHub!")</pre><header>.gitignore</header><pre>.venv/
+venv/
+.idea/
+__pycache__/
+.env
+*.pyc</pre></aside></section>
+<section><h1>Первая публикация на GitHub</h1>
+<p>Для нового проекта без удалённого репозитория PyCharm создаст репозиторий на GitHub и отправит туда файлы.</p>
+<article><div><b>Git → GitHub</b><span>Share Project on GitHub</span></div>→<div><b>Repository name</b><span>hello-github</span><span>Private ✓</span></div>→<div><b>Share</b><span>Выбор файлов</span></div></article>
+<ol><li>Выберите аккаунт, введите свободное имя, отметьте Private и нажмите Share. Оставьте имя удалённого репозитория <code>origin</code>.</li>
+<li>Если появится окно первого коммита, отметьте <code>main.py</code> и <code>.gitignore</code>. Проверьте список файлов, введите <code>Создать проект</code> и подтвердите. Если PyCharm запросит имя и email автора, укажите их.</li>
+<li>Откройте ссылку из уведомления PyCharm. Проверьте, что на GitHub видны оба файла и содержимое main.py.</li></ol>
+<details><summary>Проект уже опубликован?</summary>Откройте Git → Manage Remotes. Если origin указывает на нужный репозиторий, переходите к Commit и Push.</details></section>
+<section class="practice"><main><h1>Как отправить изменения</h1>
+<ol><li>Добавьте вторую строку в main.py и запустите программу.</li>
+<li>Откройте окно Commit. Отметьте main.py и просмотрите изменения. Если добавили новый файл, включите его в Git через Git → Add.</li>
+<li>Введите сообщение <code>Добавить сообщение о запуске</code>. Нажмите Commit and Push. Если нажали только Commit, выберите Git → Push.</li>
+<li>В окне Push проверьте репозиторий и ветку. Нажмите Push. Обновите страницу GitHub и проверьте новую строку.</li></ol>
+</main><aside><header>main.py</header><pre>print("Привет, GitHub!")
+print("Проект запущен")</pre></aside></section>
+<section><h1>Что нажать сейчас?</h1>
+<p>Выберите ситуацию. Для поиска команды на Mac нажмите <b style="display:inline">⌘ + Shift + A</b> и начните вводить её название.</p>
+<details open><summary>Commit уже сделан · рядом с main видно ↗ 2</summary>
+<ol><li>В поле поиска на вкладке Actions введите <code>Push</code>. Выберите команду <strong>Push…</strong> и нажмите Enter.</li>
+<li>В окне Push Commits проверьте направление <code>main → origin/main</code> и список коммитов. Нажмите <strong>Push</strong> внизу справа.</li>
+<li>Обновите страницу репозитория на GitHub. Откройте main.py и проверьте последнюю строку. В PyCharm зелёная стрелка исчезнет после синхронизации.</li></ol>
+<p>↗ 2 означает, что два коммита ждут отправки. Один Push отправит оба. Пока список Changes пуст, повторный Commit выдаст «Select files to commit» или «Nothing to commit».</p>
+</details>
+<details><summary>Изменили файл и хотите отправить новую версию</summary><ol><li>Сохраните файл. В окне Commit отметьте его в списке Changes.</li><li>Введите описание правки и нажмите <strong>Commit and Push…</strong>.</li><li>Проверьте ветку и нажмите <strong>Push</strong>. Проверьте файл на GitHub.</li></ol></details>
+<details><summary>Вместо origin/main написано Define remote</summary><p>Если репозитория ещё нет, закройте окно Push и найдите через поиск Share Project on GitHub. Выберите имя, Private и Share. Если пустой репозиторий уже создан, нажмите Define remote, вставьте его HTTPS-адрес и сохраните имя origin. Затем отправьте коммиты через Push.</p></details>
+<details><summary>Нужно загрузить изменения с GitHub в PyCharm</summary><p>Сохраните свои изменения в коммите. Откройте Git → Pull, выберите origin и нужную ветку, нажмите Pull. Проверьте обновлённый файл.</p></details>
+<figure><button onclick="viewer.querySelector('img').src=this.querySelector('img').src;viewer.querySelector('p').textContent=this.innerText;viewer.showModal()"><strong>Окно Push Commits · кнопка Push внизу справа</strong><img src="push_commits.png" alt="Окно отправки коммитов"></button></figure>
+</section>
+<section><h1>Как получить изменения с GitHub</h1>
+<article><div><b>GitHub</b><span>Новый коммит</span></div>→<div><b>Git → Pull</b><span>origin · текущая ветка</span></div>→<div><b>PyCharm</b><span>Обновлённые файлы</span></div></article>
+<p>Сначала убедитесь, что локальные изменения сохранены в коммите. В Git → Pull выберите origin и соответствующую ветку, например main. Нажмите Pull и проверьте файлы.</p>
+<details><summary>Что делать, если Push отклонён из-за новых коммитов?</summary>Получите изменения через Pull. Если обе версии меняют одну строку, откройте окно разрешения конфликтов, соберите нужный текст и завершите объединение. Проверьте программу и повторите Push.</details></section>
+<section><h1>Самостоятельная работа · Три коммита</h1>
+<ol><li>Опубликуйте проект hello-github в приватном репозитории. Проверьте первый коммит на GitHub.</li>
+<li>В PyCharm добавьте в main.py вывод своего имени. Сделайте Commit и Push. Убедитесь, что в истории появился второй коммит.</li>
+<li>На GitHub откройте main.py, нажмите значок карандаша и добавьте строку <code>print("Проверка Pull")</code>. Сохраните через Commit changes в той же ветке.</li>
+<li>В PyCharm выполните Git → Pull. Запустите программу и проверьте, что выводятся все строки.</li></ol>
+<details><summary>Проверить результат</summary>В истории три коммита. На GitHub и в PyCharm одинаковый main.py. Последняя строка вывода — «Проверка Pull».</details>
+<p><a href="https://www.jetbrains.com/help/working-with-git-tutorial.html">Публикация проекта</a> · <a href="https://www.jetbrains.com/help/commit-and-push-changes.html">Commit и Push</a> · <a href="https://www.jetbrains.com/help/sync-with-a-remote-repository.html">Pull</a></p></section>
+<dialog id="zoom"><button onclick="this.parentElement.close()">Закрыть ×</button><img alt=""><p></p></dialog>
+<script>
+const slides=[...document.querySelectorAll('section')];let n=0;
+function go(d){n=Math.min(slides.length-1,Math.max(0,n+d));slides.forEach((s,j)=>s.classList.toggle('active',j===n));page.textContent=(n+1)+' / '+slides.length;scrollTo(0,0)}
+document.onkeydown=e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)}
+for(const a of document.querySelectorAll('article[data-schema]')){
+let three=a.dataset.schema==='3';
+const box=(title,fields)=>'<div><b>'+title+'</b>'+fields.map(f=>'<span>'+f+'</span>').join('')+'</div>';
+a.innerHTML=(three?box('customers',['PK id','name'])+' 1 ← N ':'')+box('orders',['PK id',(three?'FK ':'')+'customer_id',...three?[]:['customer_name']])+' 1 ← N '+box('lines',['PK, FK order_id','PK, FK product_id','qty','price'])+' N → 1 '+box('products',['PK id','name']);
+a.innerHTML=a.innerHTML.replaceAll('PK','<strong>PK</strong>').replaceAll('FK','<i>FK</i>');
+a.insertAdjacentHTML('afterend','<small>PK — первичный ключ · FK — внешний ключ · 1 ← N — многие строки ссылаются на одну</small>')}
+const snippets=["-- SQLite. Выполняйте блоки по очереди в новой пустой базе.\nPRAGMA foreign_keys=ON;\n\nCREATE TABLE flat (\n order_id INTEGER, product_id INTEGER, customer_id INTEGER NOT NULL,\n customer_name TEXT NOT NULL, product_name TEXT NOT NULL,\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO flat VALUES\n (101,1,7,'Ирина','Кофе',2,300),\n (101,2,7,'Ирина','Чай',1,200),\n (102,1,7,'Ирина','Кофе',1,350);\nSELECT * FROM flat;\nSELECT SUM(qty) FROM flat WHERE product_id=1;", "-- SQLite. Выполняйте блоки по очереди в новой пустой базе.\nPRAGMA foreign_keys=ON;\n\nCREATE TABLE flat (\n order_id INTEGER, product_id INTEGER, customer_id INTEGER NOT NULL,\n customer_name TEXT NOT NULL, product_name TEXT NOT NULL,\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO flat VALUES\n (101,1,7,'Ирина','Кофе',2,300),\n (101,2,7,'Ирина','Чай',1,200),\n (102,1,7,'Ирина','Кофе',1,350);\nSELECT * FROM flat;\nSELECT SUM(qty) FROM flat WHERE product_id=1;", "SELECT order_id, customer_id, customer_name FROM flat;\nSELECT product_id, product_name FROM flat;\nSELECT order_id, product_id, qty, price FROM flat;", "CREATE TABLE orders_2(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, customer_name TEXT NOT NULL);\nCREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE lines_2(\n order_id INTEGER REFERENCES orders_2(id),\n product_id INTEGER REFERENCES products(id),\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO orders_2 SELECT DISTINCT order_id,customer_id,customer_name FROM flat;\nINSERT INTO products SELECT DISTINCT product_id,product_name FROM flat;\nINSERT INTO lines_2 SELECT order_id,product_id,qty,price FROM flat;\nSELECT * FROM orders_2;\nSELECT * FROM products;\nSELECT * FROM lines_2;", "CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL);\nCREATE TABLE orders(id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id));\nCREATE TABLE lines(\n order_id INTEGER REFERENCES orders(id),\n product_id INTEGER REFERENCES products(id),\n qty INTEGER NOT NULL CHECK(qty>0), price INTEGER NOT NULL CHECK(price>=0),\n PRIMARY KEY(order_id,product_id)\n) WITHOUT ROWID;\nINSERT INTO customers SELECT DISTINCT customer_id,customer_name FROM orders_2;\nINSERT INTO orders SELECT id,customer_id FROM orders_2;\nINSERT INTO lines SELECT * FROM lines_2;\n-- Проверка сохранности данных. Ожидаем 0 строк.\nSELECT * FROM flat\nEXCEPT\nSELECT o.id,p.id,c.id,c.name,p.name,l.qty,l.price\nFROM lines l JOIN orders o ON o.id=l.order_id\nJOIN customers c ON c.id=o.customer_id\nJOIN products p ON p.id=l.product_id;\nUPDATE customers SET name='Ирина Петрова' WHERE id=7;\nSELECT o.id,c.name FROM orders o JOIN customers c ON c.id=o.customer_id;", "INSERT INTO orders VALUES(103,7);\nSELECT o.id,c.name,p.name,l.qty,l.price\nFROM orders o JOIN customers c ON c.id=o.customer_id\nLEFT JOIN lines l ON l.order_id=o.id\nLEFT JOIN products p ON p.id=l.product_id;\n-- Напишите свой запрос с GROUP BY.\n-- Для проверки внешнего ключа выполните отдельно:\n-- INSERT INTO lines VALUES(101,99,1,100);"];
+slides.slice(3,9).forEach((slide,index)=>{
+ slide.classList.add('practice');
+ const main=document.createElement('main');
+ main.append(...slide.childNodes);
+ const panel=document.createElement('aside');
+ panel.innerHTML='<header>SQL · SQLite <button>Копировать</button></header><pre></pre>';
+ const code=panel.querySelector('pre');
+ code.textContent=snippets[index];
+ const button=panel.querySelector('button');
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(code.textContent);button.textContent='Скопировано'}
+  catch{const selection=getSelection();selection.selectAllChildren(code);button.textContent='Нажмите ⌘C'}
+ };
+ slide.append(main,panel);
+});
+const screenshots=[
+[['py_gitdemo_empty_project','New Project → имя проекта → Create'],['add_github_account','Settings → Version Control → GitHub → +'],['py_log_in_to_github','Log In via GitHub']],
+[['py_share_project_github','Repository name → Private → Share'],['commit_message','Выберите файлы и введите сообщение коммита'],['github_shared','Откройте ссылку на репозиторий в уведомлении']],
+[['py_add_file_to_git','Для нового файла нажмите Add'],['local_changes','Commit → отметьте изменённые файлы'],['push_commits','Проверьте ветку → Push']],
+[['git_pull_dialog','Git → Pull → выберите ветку → Pull'],['conflicts_dialog','При конфликте выберите Merge']]
+];
+const viewer=document.querySelector('#zoom');
+screenshots.forEach((items,i)=>{
+ const gallery=document.createElement('figure');
+ items.forEach(([file,label])=>{
+  const button=document.createElement('button');
+  button.innerHTML='<strong>'+label+'</strong><img src="'+file+'.png" alt="'+label+'">';
+  button.onclick=()=>{
+   viewer.querySelector('img').src=button.querySelector('img').src;
+   viewer.querySelector('p').textContent=label;
+   viewer.showModal();
+  };
+  gallery.append(button);
+ });
+ const slide=slides[i===3?15:i+11];
+ if(slide.classList.contains('practice'))gallery.style.gridColumn='1 / -1';
+ slide.append(gallery);
+});
+go(location.hash==="#push"?14:location.hash==="#github"?10:0)
+</script></html>
